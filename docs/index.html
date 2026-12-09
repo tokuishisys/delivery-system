@@ -95,6 +95,7 @@
       <div class="col-12 mt-4"><h6 class="fw-bold text-secondary border-bottom pb-1">ステータス更新処理 (親QR・個別対応)</h6></div>
       <div class="col-12"><button onclick="showUpdatePage('受付')" class="btn btn-main bg-white shadow text-primary" style="height: 70px;">📥 センター受付</button></div>
       <div class="col-12 mb-3"><button onclick="showSortPage()" class="btn btn-main bg-white shadow text-primary border-primary" style="height: 65px; border-width: 2px;">📦 翌朝仕分け (センター保管品)</button></div>
+      <div class="col-12 mb-3"><button onclick="showPickupCheckPage()" class="btn btn-main bg-white shadow text-info border-info" style="height: 65px; border-width: 2px;">🔍 集配物有無確認</button></div>
       <div class="col-4"><button onclick="showUpdatePage('配送中')" class="btn btn-main bg-white shadow text-warning" style="height: 70px; font-size: 0.9rem;">🚚 出発処理</button></div>
       <div class="col-4"><button onclick="showUpdatePage('完了')" class="btn btn-main bg-white shadow text-info" style="height: 70px; font-size: 0.9rem;">📍 配送完了</button></div>
       <div class="col-4"><button onclick="showUpdatePage('帰着済')" class="btn btn-main bg-white shadow text-success" style="height: 70px; font-size: 0.9rem;">🏁 帰着済</button></div>
@@ -335,13 +336,29 @@
   <div id="sortPage" class="page-section container py-3 text-center">
     <h4 class="fw-bold mb-3">📦 センター保管品の仕分け</h4>
     <div class="alert alert-info small text-start shadow-sm">
-      💡 「センター保管」状態になっている昨日の荷物をスキャンし、正式な配送先を割り当てます。
+      💡 「センター保管」状態になっている昨日の荷物をスキャンし、正式な配送先を割り当てます。<br>QRのない荷物（クリニック集荷システムで受付したもの）は、下の一覧の「仕分け」から選びます。
     </div>
     
     <div class="mb-3">
       <div class="input-group">
         <input type="text" id="sortScanInput" class="form-control form-control-lg" placeholder="QRコード手入力 または リーダー">
         <button onclick="startScanner(handleSortScan)" class="btn btn-primary fw-bold">📷 カメラ</button>
+      </div>
+    </div>
+
+    <div id="sortListArea" class="card p-2 mb-3 text-start shadow-sm">
+      <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+        <span class="fw-bold small text-secondary">📋 クリニック集荷システムからの保管品（QRなし）</span>
+        <span>
+          <span class="badge bg-primary me-1" id="sortListCount">0件</span>
+          <button type="button" onclick="loadSortList()" class="btn btn-sm btn-outline-primary rounded-pill py-0">🔄 更新</button>
+        </span>
+      </div>
+      <div class="table-responsive" style="max-height: 45vh; overflow-y: auto;">
+        <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.85rem;">
+          <thead class="table-dark sticky-top"><tr><th>受付日</th><th>発送元</th><th>内容物</th><th class="text-center">操作</th></tr></thead>
+          <tbody id="sortListBody"><tr><td colspan="4" class="text-center text-muted p-2">読み込み中...</td></tr></tbody>
+        </table>
       </div>
     </div>
 
@@ -365,6 +382,53 @@
     </div>
     
     <button onclick="showPage('menuPage')" class="btn btn-link mt-3 text-secondary">メニューに戻る</button>
+  </div>
+
+  <div id="pickupCheckPage" class="page-section container py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold mb-0">🔍 集配物有無確認</h5>
+      <button onclick="refreshPickupCheckData()" class="btn btn-sm btn-outline-primary rounded-pill">🔄 最新データ取得</button>
+    </div>
+    
+    <div class="filter-bar no-print mb-3 bg-white p-3 border rounded shadow-sm">
+      <div class="row g-2">
+        <div class="col-12 col-md-4">
+          <label class="small fw-bold">対象日付</label>
+          <input type="date" id="pickupCheckDate" class="form-control" onchange="renderPickupCheckList()">
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="small fw-bold">クリニック名検索（省略名でも可）</label>
+          <input list="pickupCheckClientList" id="pickupCheckClientInput" class="form-control" placeholder="入力された名前で検索" oninput="renderPickupCheckList()">
+          <datalist id="pickupCheckClientList"></datalist>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="small fw-bold">集荷物の有無</label>
+          <select id="pickupCheckStatusFilter" class="form-select" onchange="renderPickupCheckList()">
+            <option value="">すべて</option>
+            <option value="あり">あり</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    
+    <div id="pickupCheckListContainer" class="bg-white p-2 border rounded shadow-sm" style="max-height: 60vh; overflow-y: auto;">
+      <table class="table table-sm table-striped table-hover align-middle mb-0" style="font-size: 0.9rem;">
+        <thead class="table-dark sticky-top">
+          <tr>
+            <th style="width: 15%;">時間</th>
+            <th style="width: 35%;">入力クリニック名</th>
+            <th class="text-center" style="width: 15%;">有無</th>
+            <th style="width: 35%;">備考（連絡事項等）</th>
+          </tr>
+        </thead>
+        <tbody id="pickupCheckTableBody">
+          <tr><td colspan="4" class="text-center text-muted p-3">読み込み中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <button onclick="showPage('menuPage')" class="btn btn-secondary w-100 mt-4 py-2 rounded-pill shadow-sm">メニューに戻る</button>
   </div>
 
   <script>
@@ -1231,29 +1295,6 @@
     // === 【修正】緊急モードに切り替えた際、マスタから品目の選択肢を生成する ===
     document.getElementById('emergencyToggle').addEventListener('change', function() {
       var emergencyItems = document.getElementById('emergencyItems');
-      
-      // まだ選択肢が作られておらず、マスタデータが存在する場合のみ生成
-      if (emergencyItems.options.length <= 1 && typeof masterData !== 'undefined' && masterData.items) {
-        emergencyItems.innerHTML = '<option value="">-- 品目を選択してください --</option>'; // 初期値をセット
-        
-        // 既存の品目マスタをループして選択肢（option）を追加
-        masterData.items.forEach(function(item) {
-          // マスタが配列形式かオブジェクト形式かを判別して文字を取得
-          var val = Array.isArray(item) ? item[0] : (item.name || item);
-          if (val) {
-            var opt = document.createElement('option');
-            opt.value = val;
-            opt.text = val;
-            emergencyItems.appendChild(opt);
-          }
-        });
-      }
-    });
-
-    // === 【修正】緊急モードに切り替えた際、マスタから品目の選択肢を生成する ===
-    // (この部分は前回と同じです。そのまま残すか上書きしてください)
-    document.getElementById('emergencyToggle').addEventListener('change', function() {
-      var emergencyItems = document.getElementById('emergencyItems');
       if (emergencyItems.options.length <= 1 && typeof masterData !== 'undefined' && masterData.items) {
         emergencyItems.innerHTML = '<option value="">-- 品目を選択してください --</option>';
         masterData.items.forEach(function(item) {
@@ -1374,7 +1415,75 @@
       }
       
       showPage('sortPage');
+      loadSortList();
       setTimeout(function() { document.getElementById('sortScanInput').focus(); }, 300);
+    }
+
+    // === 集荷システム経由（QRなし）のセンター保管品を一覧表示 ===
+    var sortListRecords = [];
+
+    function isClinicSystemRecord(r) {
+      return r[12] === "センター保管" && String(r[2]).indexOf("COL-") === 0;
+    }
+
+    function loadSortList() {
+      var tbody = document.getElementById('sortListBody');
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted p-2">読み込み中...</td></tr>';
+      google.script.run.withSuccessHandler(function(data) {
+        systemRecords = data || [];
+        renderSortList();
+      }).withFailureHandler(function(err) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger p-2">取得に失敗しました: ' + escapeHtml(err.message || err) + '</td></tr>';
+      }).fetchSystemData();
+    }
+
+    function renderSortList() {
+      var tbody = document.getElementById('sortListBody');
+      // 古い順（受付日時の昇順）に並べ、同じクリニックがまとまるようにする
+      sortListRecords = systemRecords.filter(isClinicSystemRecord).sort(function(a, b) {
+        var c = String(a[1] || "").localeCompare(String(b[1] || ""), 'ja');
+        if (c !== 0) return c;
+        return String(a[8] || "").localeCompare(String(b[8] || ""));
+      });
+      document.getElementById('sortListCount').innerText = sortListRecords.length + "件";
+      if (sortListRecords.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted p-2">仕分け待ちの保管品はありません</td></tr>';
+        return;
+      }
+      var html = "";
+      sortListRecords.forEach(function(r, i) {
+        var recvDate = String(r[8] || r[0] || "").split(" ")[0];
+        var remarks = r[5] ? '<br><small class="text-muted">📝 ' + escapeHtml(r[5]) + '</small>' : '';
+        html += '<tr id="sortRow-' + i + '">' +
+                  '<td class="small text-nowrap">' + escapeHtml(recvDate) + '</td>' +
+                  '<td class="fw-bold">' + escapeHtml(r[1]) + '</td>' +
+                  '<td>' + escapeHtml(r[4]) + remarks + '</td>' +
+                  '<td class="text-center"><button type="button" class="btn btn-sm btn-primary py-0 px-2 fw-bold" onclick="selectSortRecord(' + i + ')">仕分け</button></td>' +
+                '</tr>';
+      });
+      tbody.innerHTML = html;
+    }
+
+    function selectSortRecord(i) {
+      var r = sortListRecords[i];
+      if (!r) return;
+      document.querySelectorAll('#sortListBody tr').forEach(function(tr) { tr.classList.remove('table-primary'); });
+      var tr = document.getElementById('sortRow-' + i);
+      if (tr) tr.classList.add('table-primary');
+      document.getElementById('sortScanInput').value = "";
+      openSortEdit(r);
+    }
+
+    function openSortEdit(match) {
+      currentSortQrId = String(match[2]);
+      document.getElementById('sortQrIdLabel').innerText = currentSortQrId;
+      document.getElementById('sortSenderLabel').innerText = match[1];
+      document.getElementById('sortReceiverInput').value = ""; // 意図的に空にして選択させる
+      document.getElementById('sortItemInput').value = match[4] || "";
+      var area = document.getElementById('sortEditArea');
+      area.style.display = 'block';
+      area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(function() { document.getElementById('sortReceiverInput').focus(); }, 300);
     }
 
     // リーダーのEnterキー対応
@@ -1404,15 +1513,9 @@
         }
         
         // データを画面にセットして入力欄を表示
-        currentSortQrId = qrId;
-        document.getElementById('sortQrIdLabel').innerText = qrId;
-        document.getElementById('sortSenderLabel').innerText = match[1];
-        document.getElementById('sortReceiverInput').value = ""; // 意図的に空にして選択させる
-        document.getElementById('sortItemInput').value = match[4] || "";
-        
-        document.getElementById('sortEditArea').style.display = 'block';
-        document.getElementById('sortReceiverInput').focus();
-        
+        renderSortList();
+        openSortEdit(match);
+
       }).fetchSystemData();
     }
 
@@ -1431,6 +1534,143 @@
           alert("❌ エラー: " + res.message);
         }
       }).assignFinalDestination(currentSortQrId, receiver, item, localStorage.getItem('app_user_name'));
+    }
+
+    // 集配物有無確認機能
+    var pickupCheckRecords = [];
+
+    function showPickupCheckPage() {
+      var today = new Date();
+      var yyyy = today.getFullYear();
+      var mm = ("0" + (today.getMonth() + 1)).slice(-2);
+      var dd = ("0" + today.getDate()).slice(-2);
+      document.getElementById('pickupCheckDate').value = yyyy + "-" + mm + "-" + dd;
+      
+      showPage('pickupCheckPage');
+      refreshPickupCheckData();
+    }
+
+    function refreshPickupCheckData() {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(function(data) {
+          setLoading(false);
+          pickupCheckRecords = data || [];
+          
+          var cList = document.getElementById('pickupCheckClientList');
+          if (cList) {
+            cList.innerHTML = "";
+            var nameSet = new Set();
+            if (masterData && masterData.clients) {
+              masterData.clients.forEach(function(item) {
+                var name = (typeof item === 'string') ? item : (item.name || item[0]);
+                if (name) nameSet.add(name);
+              });
+            }
+            pickupCheckRecords.forEach(function(r) {
+              if (r.clinicName) nameSet.add(r.clinicName);
+            });
+            nameSet.forEach(function(name) {
+              cList.innerHTML += '<option value="' + escapeHtml(name) + '">';
+            });
+          }
+          
+          renderPickupCheckList();
+        })
+        .withFailureHandler(function(err) {
+          setLoading(false);
+          alert("データ取得に失敗しました: " + (err.message || err));
+        })
+        .getPickupCheckSheetData();
+    }
+
+    function normalizeClinicNameForSearch(name) {
+      if (!name) return "";
+      return name
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+          return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+        })
+        .replace(/[\u30a1-\u30f6]/g, function(m) {
+          return String.fromCharCode(m.charCodeAt(0) - 0x60);
+        })
+        .replace(/\s+/g, '')
+        .toLowerCase();
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderPickupCheckList() {
+      var targetDate = document.getElementById('pickupCheckDate').value;
+      var clientFilter = document.getElementById('pickupCheckClientInput').value.trim();
+      var statusFilter = document.getElementById('pickupCheckStatusFilter').value;
+      
+      var tbody = document.getElementById('pickupCheckTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      
+      if (!targetDate) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted p-3">日付を選択してください</td></tr>';
+        return;
+      }
+      
+      var targetDateStr = targetDate.replace(/-/g, '/');
+      
+      var todaysRecords = pickupCheckRecords.filter(function(r) {
+        if (!r.timestamp) return false;
+        var rDateStr = r.timestamp.split(" ")[0]; 
+        return rDateStr === targetDateStr;
+      });
+      
+      var normClientFilter = normalizeClinicNameForSearch(clientFilter);
+      var count = 0;
+      var html = "";
+      
+      todaysRecords.forEach(function(r) {
+        var cName = r.clinicName || "（未入力）";
+        var normCName = normalizeClinicNameForSearch(cName);
+        
+        if (normClientFilter && !normCName.includes(normClientFilter)) {
+          return;
+        }
+        
+        if (statusFilter) {
+          if (statusFilter === "あり" && (r.hasPickup !== "あり" && r.hasPickup !== "有")) return;
+          if (statusFilter === "なし" && (r.hasPickup !== "なし" && r.hasPickup !== "無")) return;
+        }
+        
+        count++;
+        
+        var badgeClass = "bg-secondary";
+        if (r.hasPickup === "あり" || r.hasPickup === "有") badgeClass = "bg-success";
+        else if (r.hasPickup === "なし" || r.hasPickup === "無") badgeClass = "bg-danger";
+        
+        var timeOnly = r.timestamp.split(" ")[1] || r.timestamp;
+        
+        html += '<tr>' +
+                  '<td class="small text-muted">' + escapeHtml(timeOnly) + '</td>' +
+                  '<td class="fw-bold">' + escapeHtml(cName) + '</td>' +
+                  '<td class="text-center"><span class="badge ' + badgeClass + '" style="font-size:0.85rem;">' + escapeHtml(r.hasPickup || "-") + '</span></td>' +
+                  '<td class="small text-muted">' + escapeHtml(r.remarks || "-") + '</td>' +
+                '</tr>';
+      });
+      
+      if (count === 0) {
+        if (todaysRecords.length === 0) {
+          html = '<tr><td colspan="4" class="text-center text-muted p-3">' + escapeHtml(targetDateStr) + ' の入力データ（回答）はありません</td></tr>';
+        } else {
+          html = '<tr><td colspan="4" class="text-center text-muted p-3">検索条件に一致するデータがありません</td></tr>';
+        }
+      }
+      
+      tbody.innerHTML = html;
     }
   </script>
 </body>
