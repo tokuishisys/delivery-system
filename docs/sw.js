@@ -3,7 +3,7 @@
  * 集配システムは電波がある前提のため、常に最新を取りに行き（ネットワーク優先）、
  * 取れないときだけ保存済みの画面を表示します。
  */
-const CACHE_NAME = "delivery-pwa-v3";
+const CACHE_NAME = "delivery-pwa-v4";
 const ASSETS = ["./", "./index.html", "./api.js", "./scanner.js", "./config.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png"];
 
